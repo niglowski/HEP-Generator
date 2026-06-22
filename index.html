@@ -1,0 +1,32 @@
+exports.handler = async (event) => {
+  if (event.httpMethod !== 'POST') return { statusCode: 405, body: 'Method not allowed' };
+
+  let body;
+  try { body = JSON.parse(event.body); }
+  catch { return { statusCode: 400, body: 'Invalid JSON' }; }
+
+  const { apiKey, exercise } = body;
+  if (!apiKey || !exercise) return { statusCode: 400, body: 'Missing apiKey or exercise' };
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 300,
+        system: 'You are a medical illustration prompt engineer. Given an exercise name or description, output ONLY a concise sentence describing the exact patient position and movement for that exercise. Be specific about body position, joint angles, limb placement, and any relevant props (mat, chair). Output only the description — no preamble, no explanation. Start directly with the patient position.',
+        messages: [{ role: 'user', content: 'Exercise: ' + exercise }]
+      })
+    });
+
+    const data = await res.json();
+    return { statusCode: res.status, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) };
+  } catch (err) {
+    return { statusCode: 500, body: JSON.stringify({ error: err.message }) };
+  }
+};
